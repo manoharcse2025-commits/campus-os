@@ -18,28 +18,40 @@ export type NotificationCategory =
   | 'exams'
   | 'resources'
 
-export interface UserAccount {
+/** Authenticated session user (no password — Supabase Auth only). */
+export interface AuthUser {
   id: string
   fullName: string
   email: string
   mobile: string
-  password: string
+  phoneE164: string
+  emailVerified: boolean
+}
+
+export interface StudentSubject {
+  id?: string
+  subjectName: string
+  subjectCode: string
+  semester: string
 }
 
 export interface StudentProfile {
+  profileImageUrl?: string
+  /** @deprecated Local preview only during upload */
   photoDataUrl?: string
   fullName: string
   fatherName: string
   college: string
   university: string
-  collegeCode: string
+  enrollmentNumber?: string
   branch: string
   year: string
   semester: string
   section: string
   email: string
   mobile: string
-  subjects: string[]
+  phoneE164?: string
+  subjects: StudentSubject[]
   profileComplete: boolean
 }
 

@@ -18,6 +18,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useAppData } from '../../context/AppDataContext'
+import { profileAvatarSrc } from '../../lib/avatar'
 import { cn, firstName } from '../../lib/utils'
 
 const navItems = [
@@ -122,8 +123,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <button
           type="button"
           onClick={() => {
-            logout()
-            navigate('/login')
+            void logout().then(() => navigate('/login'))
           }}
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-rose-300 transition hover:bg-rose-500/10 hover:text-rose-200"
         >
@@ -132,8 +132,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </button>
         <div className="mt-3 flex items-center gap-3 rounded-xl bg-white/5 px-3 py-3">
           <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-accent-gradient text-sm font-bold text-white">
-            {profile?.photoDataUrl ? (
-              <img src={profile.photoDataUrl} alt="" className="h-full w-full object-cover" />
+            {profileAvatarSrc(profile) ? (
+              <img src={profileAvatarSrc(profile)!} alt="" className="h-full w-full object-cover" />
             ) : (
               firstName(profile?.fullName || user?.fullName).charAt(0)
             )}
@@ -225,8 +225,8 @@ export function AppLayout() {
             </Link>
             <Link to="/app/profile" className="flex items-center gap-2 rounded-xl p-1.5 hover:bg-slate-100 dark:hover:bg-navy-800">
               <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-accent-gradient text-xs font-bold text-white">
-                {profile?.photoDataUrl ? (
-                  <img src={profile.photoDataUrl} alt="" className="h-full w-full object-cover" />
+                {profileAvatarSrc(profile) ? (
+                  <img src={profileAvatarSrc(profile)!} alt="" className="h-full w-full object-cover" />
                 ) : (
                   firstName(profile?.fullName || user?.fullName).charAt(0)
                 )}

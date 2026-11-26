@@ -1,48 +1,85 @@
-import { Eye, EyeOff, GraduationCap } from 'lucide-react'
-import { useState } from 'react'
+import { Eye, EyeOff, GraduationCap, Loader2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { SupabaseSetupNotice } from '../components/SupabaseSetupNotice'
+import { DEFAULT_COUNTRY_CODE } from '../constants/academics'
 import { useAuth } from '../context/AuthContext'
+import {
+  isValidEmail,
+  normalizeEmail,
+  normalizeIndianMobile,
+  PASSWORD_REQUIREMENTS,
+  validatePassword,
+} from '../lib/validation'
+import { cn } from '../lib/utils'
 
 export default function RegisterPage() {
   const { register } = useAuth()
   const navigate = useNavigate()
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
   const [form, setForm] = useState({
     fullName: '',
     email: '',
+    countryCode: DEFAULT_COUNTRY_CODE,
     mobile: '',
     password: '',
     confirmPassword: '',
   })
 
-  const onSubmit = (e: FormEvent) => {
+  const passwordCheck = useMemo(() => validatePassword(form.password), [form.password])
+
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
-    if (form.password.length < 6) {
-      setError('Password must be at least 6 characters.')
+
+    const email = normalizeEmail(form.email)
+    if (!isValidEmail(email)) {
+      setError('Enter a valid email address.')
+      return
+    }
+
+    const mobile = normalizeIndianMobile(form.mobile)
+    if (mobile.length !== 10) {
+      setError('Enter a valid 10-digit mobile number.')
+      return
+    }
+
+    if (!passwordCheck.ok) {
+      setError('Password does not meet the requirements below.')
       return
     }
     if (form.password !== form.confirmPassword) {
       setError('Passwords do not match.')
       return
     }
-    const result = register({
+
+    setLoading(true)
+    const result = await register({
       fullName: form.fullName.trim(),
-      email: form.email.trim(),
-      mobile: form.mobile.trim(),
+      email,
+      mobile,
+      countryCode: form.countryCode,
       password: form.password,
     })
+    setLoading(false)
+
     if (!result.ok) {
       setError(result.error || 'Registration failed.')
       return
     }
-    navigate('/profile-setup')
-  }
-
-  const socialContinue = () => {
-    setError('Social login will connect when Firebase is configured. Use email registration for now.')
+    if (result.needsEmailConfirmation) {
+      navigate('/login', {
+        state: {
+          message:
+            'Account created. Check your email for a verification link, then sign in to continue.',
+        },
+      })
+      return
+    }
+    navigate('/verify')
   }
 
   return (
@@ -79,34 +116,76 @@ export default function RegisterPage() {
           </h1>
           <p className="mt-1 text-sm text-slate-500">Start organizing your academics today.</p>
 
+          <SupabaseSetupNotice />
+
           <form onSubmit={onSubmit} className="mt-8 space-y-4">
-            {(
-              [
-                ['fullName', 'Full Name', 'text', 'Manohar Yadav'],
-                ['email', 'Email', 'email', 'you@college.edu'],
-                ['mobile', 'Mobile Number', 'tel', '9876543210'],
-              ] as const
-            ).map(([key, label, type, placeholder]) => (
-              <div key={key}>
-                <label className="label">{label}</label>
+            <div>
+              <label className="label" htmlFor="fullName">
+                Full Name
+              </label>
+              <input
+                id="fullName"
+                required
+                className="input-field"
+                placeholder="Manohar Yadav"
+                value={form.fullName}
+                onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="email">
+                Email
+              </label>
+              <input
+                id="email"
+                required
+                type="email"
+                className="input-field"
+                placeholder="you@college.edu"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="mobile">
+                Phone Number
+              </label>
+              <div className="flex gap-2">
+                <select
+                  className="input-field w-24 shrink-0"
+                  value={form.countryCode}
+                  onChange={(e) => setForm({ ...form, countryCode: e.target.value })}
+                  aria-label="Country code"
+                >
+                  <option value="+91">+91</option>
+                  <option value="+1">+1</option>
+                  <option value="+44">+44</option>
+                </select>
                 <input
+                  id="mobile"
                   required
-                  type={type}
-                  className="input-field"
-                  placeholder={placeholder}
-                  value={form[key]}
-                  onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                  type="tel"
+                  className="input-field flex-1"
+                  placeholder="9876543210"
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={form.mobile}
+                  onChange={(e) =>
+                    setForm({ ...form, mobile: e.target.value.replace(/\D/g, '').slice(0, 10) })
+                  }
                 />
               </div>
-            ))}
+            </div>
             <div>
-              <label className="label">Password</label>
+              <label className="label" htmlFor="password">
+                Password
+              </label>
               <div className="relative">
                 <input
+                  id="password"
                   required
                   type={showPassword ? 'text' : 'password'}
                   className="input-field pr-11"
-                  placeholder="Min. 6 characters"
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                 />
@@ -114,14 +193,40 @@ export default function RegisterPage() {
                   type="button"
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
                   onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+              <ul className="mt-2 space-y-1 text-xs text-slate-500">
+                {PASSWORD_REQUIREMENTS.map((req) => {
+                  const met =
+                    req === 'At least 8 characters'
+                      ? form.password.length >= 8
+                      : req === 'One uppercase letter'
+                        ? /[A-Z]/.test(form.password)
+                        : req === 'One lowercase letter'
+                          ? /[a-z]/.test(form.password)
+                          : req === 'One number'
+                            ? /[0-9]/.test(form.password)
+                            : /[^A-Za-z0-9]/.test(form.password)
+                  return (
+                    <li
+                      key={req}
+                      className={cn(met && 'text-emerald-600 dark:text-emerald-400')}
+                    >
+                      {met ? '✓' : '○'} {req}
+                    </li>
+                  )
+                })}
+              </ul>
             </div>
             <div>
-              <label className="label">Confirm Password</label>
+              <label className="label" htmlFor="confirmPassword">
+                Confirm Password
+              </label>
               <input
+                id="confirmPassword"
                 required
                 type={showPassword ? 'text' : 'password'}
                 className="input-field"
@@ -137,25 +242,11 @@ export default function RegisterPage() {
               </div>
             )}
 
-            <button type="submit" className="btn-primary w-full">
-              Create Account
+            <button type="submit" className="btn-primary w-full" disabled={loading}>
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {loading ? 'Creating account…' : 'Create Account'}
             </button>
           </form>
-
-          <div className="my-6 flex items-center gap-3">
-            <div className="h-px flex-1 bg-slate-200 dark:bg-navy-600" />
-            <span className="text-xs text-slate-400">OR</span>
-            <div className="h-px flex-1 bg-slate-200 dark:bg-navy-600" />
-          </div>
-
-          <div className="space-y-2.5">
-            <button type="button" onClick={socialContinue} className="btn-secondary w-full">
-              Continue with Google
-            </button>
-            <button type="button" onClick={socialContinue} className="btn-secondary w-full">
-              Continue with Facebook
-            </button>
-          </div>
 
           <p className="mt-6 text-center text-sm text-slate-500">
             Already have an account?{' '}

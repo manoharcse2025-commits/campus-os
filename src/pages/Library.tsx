@@ -50,11 +50,11 @@ export default function Library() {
   const [toast, setToast] = useState<string | null>(null)
 
   const recommended = useMemo(() => {
-    const subjects = profile?.subjects || []
+    const subjectNames = (profile?.subjects || []).map((s) => s.subjectName)
     return libraryResources
       .filter(
         (r) =>
-          subjects.includes(r.subject) &&
+          subjectNames.includes(r.subject) &&
           (!profile?.year || r.year === profile.year),
       )
       .slice(0, 4)

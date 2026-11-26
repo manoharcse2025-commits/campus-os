@@ -11,6 +11,7 @@ import {
   Target,
   TrendingUp,
 } from 'lucide-react'
+import { Loader2, RefreshCw } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -26,6 +27,7 @@ import { Card, ProgressBar, StatCard } from '../components/ui/Card'
 import { EmptyState } from '../components/ui/EmptyState'
 import { useAuth } from '../context/AuthContext'
 import { useAppData } from '../context/AppDataContext'
+import { profileAvatarSrc } from '../lib/avatar'
 import { calcPercent, subjectProgressPercent } from '../data/mockData'
 import {
   cn,
@@ -60,7 +62,7 @@ const categoryStyles: Record<string, string> = {
 }
 
 export default function Dashboard() {
-  const { profile, user } = useAuth()
+  const { profile, user, profileLoadError, refreshProfile, authReady } = useAuth()
   const {
     timetable,
     assignments,
@@ -74,6 +76,14 @@ export default function Dashboard() {
   const name = firstName(profile?.fullName || user?.fullName)
   const greeting = greetingForNow()
   const weekday = todayWeekday()
+  const avatar = profileAvatarSrc(profile)
+  const semesterSubjects = useMemo(
+    () =>
+      (profile?.subjects ?? []).filter(
+        (s) => !profile?.semester || s.semester === profile.semester,
+      ),
+    [profile?.subjects, profile?.semester],
+  )
 
   const todayClasses = useMemo(() => {
     if (weekday === 'Sunday') return [] as TimetableClass[]
@@ -132,25 +142,84 @@ export default function Dashboard() {
 
   const nowMins = new Date().getHours() * 60 + new Date().getMinutes()
 
+  if (!authReady) {
+    return (
+      <div className="flex min-h-[40vh] items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-campus-blue" />
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-6 animate-slide-up">
+      {profileLoadError && (
+        <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          <span>{profileLoadError}</span>
+          <button type="button" className="btn-secondary shrink-0" onClick={() => void refreshProfile()}>
+            <RefreshCw className="h-4 w-4" />
+            Retry
+          </button>
+        </div>
+      )}
+
       <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-navy-900 via-navy-800 to-indigo-900 p-5 text-white shadow-card sm:p-7">
-        <div className="relative">
-          <div className="pointer-events-none absolute -right-10 -top-16 h-40 w-40 rounded-full bg-blue-400/20 blur-2xl" />
-          <p className="text-sm font-medium text-blue-200">
-            {format(new Date(), 'EEEE, d MMMM yyyy')}
-          </p>
-          <h1 className="mt-1 font-display text-2xl font-bold sm:text-3xl">
-            {greeting}, {name} 👋
-          </h1>
-          <p className="mt-2 max-w-xl text-sm text-slate-300">
-            {profile?.branch
-              ? `${profile.year} · ${profile.semester} · Section ${profile.section}`
-              : 'Your academic day at a glance.'}
-            {profile?.college ? ` · ${profile.college}` : ''}
-          </p>
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="pointer-events-none absolute -right-10 -top-16 h-40 w-40 rounded-full bg-blue-400/20 blur-2xl" />
+            <p className="text-sm font-medium text-blue-200">
+              {format(new Date(), 'EEEE, d MMMM yyyy')}
+            </p>
+            <h1 className="mt-1 font-display text-2xl font-bold sm:text-3xl">
+              {greeting}, {name} 👋
+            </h1>
+            <p className="mt-2 max-w-xl text-sm text-slate-300">
+              {profile?.branch
+                ? `${profile.branch} · ${profile.year} · ${profile.semester} · Section ${profile.section}`
+                : 'Your academic day at a glance.'}
+              {profile?.college ? ` · ${profile.college}` : ''}
+            </p>
+          </div>
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white/10 text-2xl font-bold ring-2 ring-white/20">
+            {avatar ? (
+              <img src={avatar} alt="" className="h-full w-full object-cover" />
+            ) : (
+              (profile?.fullName || name).charAt(0).toUpperCase()
+            )}
+          </div>
         </div>
       </div>
+
+      <Card>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="section-title">My Subjects</h2>
+            <p className="mt-0.5 text-sm text-slate-500">
+              {profile?.semester ? `Enrolled this semester (${profile.semester})` : 'Your enrolled courses'}
+            </p>
+          </div>
+          <BookOpen className="h-5 w-5 text-campus-blue" />
+        </div>
+        {semesterSubjects.length === 0 ? (
+          <EmptyState
+            title="No subjects yet"
+            description="Add subjects in Profile Setup or edit your profile."
+            icon={<BookOpen className="h-6 w-6" />}
+            className="!py-8"
+          />
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {semesterSubjects.map((s) => (
+              <li
+                key={`${s.subjectCode}-${s.subjectName}`}
+                className="rounded-xl border border-slate-100 bg-slate-50/80 px-4 py-3 dark:border-navy-700 dark:bg-navy-900/40"
+              >
+                <p className="font-semibold text-navy-900 dark:text-white">{s.subjectName}</p>
+                <p className="mt-1 font-mono text-sm text-campus-blue">{s.subjectCode}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard

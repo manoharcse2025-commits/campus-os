@@ -297,21 +297,23 @@ export default function Settings() {
           type="button"
           className="btn-secondary mt-4"
           onClick={() => {
-            if (!password.current || !password.next) {
-              setToast('Please fill in all password fields.')
-              return
-            }
-            if (password.next !== password.confirm) {
-              setToast('New password and confirmation do not match.')
-              return
-            }
-            const result = changePassword(password.current, password.next)
-            if (!result.ok) {
-              setToast(result.error || 'Could not update password.')
-              return
-            }
-            setPassword({ current: '', next: '', confirm: '' })
-            setToast('Password updated successfully.')
+            void (async () => {
+              if (!password.current || !password.next) {
+                setToast('Please fill in all password fields.')
+                return
+              }
+              if (password.next !== password.confirm) {
+                setToast('New password and confirmation do not match.')
+                return
+              }
+              const result = await changePassword(password.current, password.next)
+              if (!result.ok) {
+                setToast(result.error || 'Could not update password.')
+                return
+              }
+              setPassword({ current: '', next: '', confirm: '' })
+              setToast('Password updated successfully.')
+            })()
           }}
         >
           Update password
@@ -324,8 +326,8 @@ export default function Settings() {
           <h2 className="section-title">Privacy</h2>
         </div>
         <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-          Your profile and academic data stay on this device for the demo. When CampusOS connects to
-          a backend, you will control who can see your resources and attendance.
+          Your profile and academic records are stored securely in your Supabase account. Resource
+          sharing preferences below apply to library features on this device.
         </p>
         <label className="mt-4 flex items-center gap-3 text-sm text-navy-800 dark:text-slate-200">
           <input
@@ -353,8 +355,7 @@ export default function Settings() {
             type="button"
             className="btn-primary !bg-rose-600"
             onClick={() => {
-              logout()
-              navigate('/login')
+              void logout().then(() => navigate('/login'))
             }}
           >
             <LogOut className="h-4 w-4" />

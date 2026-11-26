@@ -18,6 +18,7 @@ import Register from './pages/Register'
 import Settings from './pages/Settings'
 import SmartSearch from './pages/SmartSearch'
 import Timetable from './pages/Timetable'
+import Verify from './pages/Verify'
 
 export default function App() {
   return (
@@ -30,6 +31,7 @@ export default function App() {
       </Route>
 
       <Route element={<ProtectedRoute requireProfile={false} />}>
+        <Route path="/verify" element={<Verify />} />
         <Route path="/profile-setup" element={<ProfileSetup />} />
       </Route>
 
